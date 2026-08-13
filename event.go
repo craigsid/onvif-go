@@ -295,6 +295,24 @@ func (c *Client) PullMessages(
 		Value string `xml:"Value,attr"`
 	}
 
+	type Message struct {
+		PropertyOperation string `xml:"PropertyOperation,attr"`
+		UtcTime           string `xml:"UtcTime,attr"`
+		Source            struct {
+			SimpleItems []SimpleItemXML `xml:"SimpleItem"`
+		} `xml:"Source"`
+		Key struct {
+			SimpleItems []SimpleItemXML `xml:"SimpleItem"`
+		} `xml:"Key"`
+		Data struct {
+			SimpleItems []SimpleItemXML `xml:"SimpleItem"`
+		} `xml:"Data"`
+	}
+
+	type OuterMessage struct {
+		Message Message `xml:"Message"`
+	}
+
 	type PullMessagesResponse struct {
 		XMLName              xml.Name `xml:"PullMessagesResponse"`
 		CurrentTime          string   `xml:"CurrentTime"`
@@ -306,19 +324,10 @@ func (c *Client) PullMessages(
 			ProducerReference struct {
 				Address string `xml:"Address"`
 			} `xml:"ProducerReference"`
-			Message struct {
-				PropertyOperation string `xml:"PropertyOperation,attr"`
-				UtcTime           string `xml:"UtcTime,attr"`
-				Source            struct {
-					SimpleItems []SimpleItemXML `xml:"SimpleItem"`
-				} `xml:"Source"`
-				Key struct {
-					SimpleItems []SimpleItemXML `xml:"SimpleItem"`
-				} `xml:"Key"`
-				Data struct {
-					SimpleItems []SimpleItemXML `xml:"SimpleItem"`
-				} `xml:"Data"`
-			} `xml:"Message"`
+			SubscriptionReference struct {
+				Address string `xml:"Address"`
+			} `xml:"SubscriptionReference"`
+			Message OuterMessage `xml:"Message"`
 		} `xml:"NotificationMessage"`
 	}
 
@@ -345,29 +354,30 @@ func (c *Client) PullMessages(
 			ProducerAddress: nm.ProducerReference.Address,
 		}
 
-		msg.Message.PropertyOperation = nm.Message.PropertyOperation
+		ttMessage := nm.Message.Message
+		msg.Message.PropertyOperation = ttMessage.PropertyOperation
 
-		if nm.Message.UtcTime != "" {
-			if t, err := time.Parse(time.RFC3339, nm.Message.UtcTime); err == nil {
+		if ttMessage.UtcTime != "" {
+			if t, err := time.Parse(time.RFC3339, ttMessage.UtcTime); err == nil {
 				msg.Message.UtcTime = t
 			}
 		}
 
 		// Convert source items.
-		msg.Message.Source = make([]SimpleItem, len(nm.Message.Source.SimpleItems))
-		for j, item := range nm.Message.Source.SimpleItems {
+		msg.Message.Source = make([]SimpleItem, len(ttMessage.Source.SimpleItems))
+		for j, item := range ttMessage.Source.SimpleItems {
 			msg.Message.Source[j] = SimpleItem(item)
 		}
 
 		// Convert key items.
-		msg.Message.Key = make([]SimpleItem, len(nm.Message.Key.SimpleItems))
-		for j, item := range nm.Message.Key.SimpleItems {
+		msg.Message.Key = make([]SimpleItem, len(ttMessage.Key.SimpleItems))
+		for j, item := range ttMessage.Key.SimpleItems {
 			msg.Message.Key[j] = SimpleItem(item)
 		}
 
 		// Convert data items.
-		msg.Message.Data = make([]SimpleItem, len(nm.Message.Data.SimpleItems))
-		for j, item := range nm.Message.Data.SimpleItems {
+		msg.Message.Data = make([]SimpleItem, len(ttMessage.Data.SimpleItems))
+		for j, item := range ttMessage.Data.SimpleItems {
 			msg.Message.Data[j] = SimpleItem(item)
 		}
 
